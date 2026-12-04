@@ -1,0 +1,388 @@
+/* ── Bottom Panel: BIN MONITORING (Dark Cards + Vibrant Glows) ──── */
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--kiosk-surface);
+  border: 1px solid var(--kiosk-border);
+  border-radius: var(--radius-panel);
+  padding: clamp(5px, 0.75vh, 9px) clamp(8px, 0.9vw, 14px);
+  box-shadow: var(--shadow-panel);
+  gap: clamp(4px, 0.6vh, 7px);
+}
+
+.panelHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--kiosk-border-subtle);
+}
+
+.panelTitleGroup {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.panelIcon {
+  color: var(--color-primary);
+  display: flex;
+  align-items: center;
+}
+
+.panelTitle {
+  font-size: clamp(0.88rem, 1vw, 1.12rem);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--kiosk-text);
+}
+
+.panelLegend {
+  font-size: clamp(0.72rem, 0.8vw, 0.9rem);
+  font-weight: 600;
+  color: var(--kiosk-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(6px, 0.8vw, 14px);
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+@media (max-width: 1080px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ── Bin Theme Mapping via Centralized CSS Variables (global.css) ── */
+.cardGlassMetal {
+  --bin-accent: var(--bin-glass-color);
+  --bin-accent-bright: var(--bin-glass-bright);
+  --bin-bg: var(--bin-glass-bg);
+  --bin-bg-elevated: var(--bin-glass-bg-elevated);
+  --bin-border: var(--bin-glass-border);
+  --bin-border-active: var(--bin-glass-border-active);
+  --bin-glow: var(--bin-glass-glow);
+  --bin-glow-active: var(--bin-glass-glow-active);
+  --bin-title: var(--bin-glass-title);
+  --bin-vessel-bg: var(--bin-glass-vessel-bg);
+  --bin-fill: var(--bin-glass-fill);
+  --bin-fill-top: var(--bin-glass-fill-top);
+  --bin-badge-bg: var(--bin-glass-badge-bg);
+}
+
+.cardRecyclable {
+  --bin-accent: var(--bin-recyclable-color);
+  --bin-accent-bright: var(--bin-recyclable-bright);
+  --bin-bg: var(--bin-recyclable-bg);
+  --bin-bg-elevated: var(--bin-recyclable-bg-elevated);
+  --bin-border: var(--bin-recyclable-border);
+  --bin-border-active: var(--bin-recyclable-border-active);
+  --bin-glow: var(--bin-recyclable-glow);
+  --bin-glow-active: var(--bin-recyclable-glow-active);
+  --bin-title: var(--bin-recyclable-title);
+  --bin-vessel-bg: var(--bin-recyclable-vessel-bg);
+  --bin-fill: var(--bin-recyclable-fill);
+  --bin-fill-top: var(--bin-recyclable-fill-top);
+  --bin-badge-bg: var(--bin-recyclable-badge-bg);
+}
+
+.cardNonRecyclable {
+  --bin-accent: var(--bin-non-recyclable-color);
+  --bin-accent-bright: var(--bin-non-recyclable-bright);
+  --bin-bg: var(--bin-non-recyclable-bg);
+  --bin-bg-elevated: var(--bin-non-recyclable-bg-elevated);
+  --bin-border: var(--bin-non-recyclable-border);
+  --bin-border-active: var(--bin-non-recyclable-border-active);
+  --bin-glow: var(--bin-non-recyclable-glow);
+  --bin-glow-active: var(--bin-non-recyclable-glow-active);
+  --bin-title: var(--bin-non-recyclable-title);
+  --bin-vessel-bg: var(--bin-non-recyclable-vessel-bg);
+  --bin-fill: var(--bin-non-recyclable-fill);
+  --bin-fill-top: var(--bin-non-recyclable-fill-top);
+  --bin-badge-bg: var(--bin-non-recyclable-badge-bg);
+}
+
+/* Individual Dark Bin Monitoring Card */
+.card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  border-radius: var(--radius-sm);
+  border: 2px solid var(--bin-border, var(--kiosk-border));
+  background: linear-gradient(160deg, var(--bin-bg-elevated) 0%, var(--bin-bg) 100%);
+  box-shadow: var(--bin-glow);
+  padding: clamp(5px, 0.7vh, 9px) clamp(8px, 0.85vw, 14px);
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  transition: border-color 200ms ease, box-shadow 200ms ease;
+}
+
+.cardActive,
+.cardOpening {
+  border-color: var(--bin-border-active);
+  box-shadow: var(--bin-glow-active);
+}
+
+.cardWarn {
+  border-color: var(--bin-card-warn-fill);
+  box-shadow: var(--bin-card-warn-glow);
+}
+
+.cardCrit {
+  border-color: var(--bin-card-crit-fill);
+  box-shadow: var(--bin-card-crit-glow);
+}
+
+.cardTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.binNameGroup {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.binDot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--bin-accent-bright);
+  box-shadow: 0 0 8px var(--bin-accent-bright);
+}
+
+.binTitle {
+  font-size: clamp(0.76rem, 0.92vw, 1.08rem);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--bin-title);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.activeTag {
+  font-size: clamp(0.64rem, 0.72vw, 0.84rem);
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--bin-accent);
+  border: 1px solid var(--bin-border-active);
+  color: #ffffff;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  flex-shrink: 0;
+  white-space: nowrap;
+  max-width: 48%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.healthTag {
+  font-size: clamp(0.62rem, 0.68vw, 0.8rem);
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: var(--bin-card-label);
+  text-transform: uppercase;
+  flex-shrink: 0;
+  white-space: nowrap;
+  max-width: 48%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.healthTagActive {
+  background: var(--bin-badge-bg);
+  border-color: var(--bin-border);
+  color: var(--bin-title);
+}
+
+.healthTagWarn {
+  background: rgba(245, 158, 11, 0.22);
+  border-color: var(--bin-card-warn-fill);
+  color: var(--bin-card-warn);
+}
+
+.healthTagCrit {
+  background: rgba(239, 68, 68, 0.24);
+  border-color: var(--bin-card-crit-fill);
+  color: var(--bin-card-crit);
+}
+
+/* Exact 3-Column Bin Indicator: LEFT (Fill %) | CENTER (Bin Graphic) | RIGHT (Weight %) */
+.metricsRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(4px, 0.65vw, 10px);
+  flex: 1;
+  min-height: 0;
+  padding-top: 2px;
+}
+
+.sideMetric {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.sideMetricLeft {
+  align-items: flex-start;
+  text-align: left;
+}
+
+.sideMetricRight {
+  align-items: flex-end;
+  text-align: right;
+}
+
+.metricPct {
+  font-size: clamp(1.18rem, 1.85vw, 2.25rem);
+  font-weight: 800;
+  line-height: 1.04;
+  color: var(--bin-card-value);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.metricPctWarn {
+  color: var(--bin-card-warn);
+}
+
+.metricPctCrit {
+  color: var(--bin-card-crit);
+}
+
+.metricPctUnavailable {
+  color: var(--bin-card-unavailable);
+}
+
+.metricLabel {
+  font-size: clamp(0.64rem, 0.72vw, 0.86rem);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--bin-card-label);
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.metricStatus {
+  font-size: clamp(0.62rem, 0.68vw, 0.8rem);
+  font-weight: 600;
+  color: var(--bin-card-status);
+  margin-top: 1px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+/* Center Dynamic Bin Graphic */
+.binGraphicWrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: clamp(42px, 4.1vw, 70px);
+  height: clamp(52px, 8.8vh, 84px);
+  flex-shrink: 0;
+}
+
+.binLid {
+  width: 85%;
+  height: clamp(6px, 0.85vh, 9px);
+  border-radius: 4px 4px 1px 1px;
+  border: 2px solid var(--bin-border-active);
+  border-bottom: none;
+  background: var(--bin-bg-elevated);
+  margin-bottom: 2px;
+  transition: transform 250ms ease;
+}
+
+.binLidOpen {
+  transform: translateY(-4px) rotate(-15deg);
+}
+
+.binVessel {
+  position: relative;
+  width: 78%;
+  height: calc(100% - 11px);
+  border: 2.5px solid var(--bin-border);
+  border-top-width: 2px;
+  border-radius: 3px 3px 9px 9px;
+  background: var(--bin-vessel-bg);
+  box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.55);
+  overflow: hidden;
+}
+
+.binVesselUnavailable {
+  background: repeating-linear-gradient(
+    -45deg,
+    rgba(255, 255, 255, 0.04),
+    rgba(255, 255, 255, 0.04) 5px,
+    rgba(255, 255, 255, 0.09) 5px,
+    rgba(255, 255, 255, 0.09) 10px
+  );
+  opacity: 0.75;
+}
+
+.binFillLayer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 100%;
+  background: linear-gradient(180deg, var(--bin-fill-top) 0%, var(--bin-fill) 100%);
+  transform-origin: bottom;
+  transform: scaleY(0);
+  transition: transform 450ms cubic-bezier(0.22, 1, 0.36, 1), background 250ms ease;
+  will-change: transform;
+}
+
+.binFillWarn {
+  background: linear-gradient(180deg, var(--bin-card-warn) 0%, var(--bin-card-warn-fill) 100%);
+}
+
+.binFillCrit {
+  background: linear-gradient(180deg, var(--bin-card-crit) 0%, var(--bin-card-crit-fill) 100%);
+}
+
+.binFillSurfaceLine {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.65);
+}

@@ -1,0 +1,110 @@
+/* ── Shared component styles (Alerts & Errors) ───────────────────── */
+
+.manualReview {
+  background: var(--color-warning-bg);
+  border: 1px solid #fcd34d;
+  border-radius: var(--radius-sm);
+  padding: clamp(8px, 1vh, 12px) clamp(10px, 1vw, 14px);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  animation: fadeIn 200ms ease;
+}
+
+.manualReviewHeader {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: clamp(0.86rem, 1vw, 1.1rem);
+  font-weight: 800;
+  color: #92400e;
+  text-transform: uppercase;
+}
+
+.manualReviewIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #d97706;
+  color: #ffffff;
+  font-size: clamp(0.76rem, 0.85vw, 0.95rem);
+  font-weight: 800;
+}
+
+.manualReviewBody {
+  font-size: clamp(0.8rem, 0.92vw, 1.04rem);
+  color: #78350f;
+  line-height: 1.35;
+}
+
+.manualReviewInstruction {
+  font-size: clamp(0.78rem, 0.88vw, 0.98rem);
+  color: #92400e;
+  font-weight: 700;
+}
+
+.errorCard {
+  background: var(--color-error-bg);
+  border: 1px solid #fca5a5;
+  border-radius: var(--radius-sm);
+  padding: clamp(8px, 1vh, 12px) clamp(10px, 1vw, 14px);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  animation: fadeIn 200ms ease;
+}
+
+.errorHeader {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: clamp(0.86rem, 1vw, 1.1rem);
+  font-weight: 800;
+  color: #991b1b;
+  text-transform: uppercase;
+}
+
+.errorIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #dc2626;
+  color: #ffffff;
+  font-size: clamp(0.76rem, 0.85vw, 0.95rem);
+  font-weight: 800;
+}
+
+.errorBody {
+  font-size: clamp(0.8rem, 0.92vw, 1.04rem);
+  color: #7f1d1d;
+  line-height: 1.35;
+}
+
+.errorActions {
+  display: flex;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.errorBtn {
+  padding: 5px 14px;
+  border-radius: 6px;
+  font-size: clamp(0.76rem, 0.86vw, 0.96rem);
+  font-weight: 700;
+}
+
+.errorBtnPrimary {
+  background: #dc2626;
+  color: #ffffff;
+}
+
+.errorBtnSecondary {
+  background: #fecaca;
+  color: #991b1b;
+}

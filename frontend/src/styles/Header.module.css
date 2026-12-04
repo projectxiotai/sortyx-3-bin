@@ -1,0 +1,186 @@
+/* ── Header ──────────────────────────────────────────────────────── */
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 100%;
+  padding: 0 clamp(12px, 1.4vw, 24px);
+  background: var(--kiosk-bg);
+  z-index: 10;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: clamp(8px, 0.9vw, 14px);
+}
+
+.logo {
+  width: clamp(32px, 3vw, 44px);
+  height: clamp(32px, 3vw, 44px);
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.brandText {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.title {
+  font-size: clamp(1.06rem, 1.45vw, 1.52rem);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--kiosk-text);
+  text-transform: uppercase;
+}
+
+.subtitle {
+  font-size: clamp(0.74rem, 0.85vw, 0.96rem);
+  font-weight: 600;
+  color: var(--kiosk-text-secondary);
+  letter-spacing: 0.02em;
+}
+
+.statusBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: clamp(4px, 0.5vh, 8px) clamp(12px, 1.2vw, 20px);
+  border-radius: var(--radius-pill);
+  font-size: clamp(0.8rem, 0.95vw, 1.06rem);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  border: 1px solid transparent;
+}
+
+.statusOnline {
+  background: var(--color-success-bg);
+  color: #166534;
+  border-color: #86efac;
+}
+
+.statusDegraded {
+  background: var(--color-warning-bg);
+  color: #92400e;
+  border-color: #fcd34d;
+}
+
+.statusOffline {
+  background: var(--color-error-bg);
+  color: #991b1b;
+  border-color: #fca5a5;
+}
+
+.statusDot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.dotOnline {
+  background: #16a34a;
+}
+
+.dotDegraded {
+  background: #d97706;
+  animation: pulseOpacity 1.8s ease-in-out infinite;
+}
+
+.dotOffline {
+  background: #dc2626;
+}
+
+.statusDetail {
+  font-size: clamp(0.72rem, 0.82vw, 0.92rem);
+  font-weight: 600;
+  opacity: 0.9;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.info {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+.mqttPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: clamp(3px, 0.4vh, 7px) clamp(10px, 1vw, 16px);
+  border-radius: var(--radius-pill);
+  font-size: clamp(0.68rem, 0.78vw, 0.9rem);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+
+.mqttOnline {
+  background: var(--color-success-bg);
+  color: #166534;
+  border-color: #86efac;
+}
+
+.mqttIdle {
+  background: var(--color-surface-muted, rgba(148, 163, 184, 0.12));
+  color: var(--kiosk-text-secondary);
+  border-color: rgba(148, 163, 184, 0.35);
+}
+
+.mqttError {
+  background: var(--color-error-bg);
+  color: #991b1b;
+  border-color: #fca5a5;
+}
+
+.mqttDot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.mqttDotOnline {
+  background: #16a34a;
+  animation: pulseOpacity 2.2s ease-in-out infinite;
+}
+
+.mqttDotIdle {
+  background: #94a3b8;
+}
+
+.mqttDotError {
+  background: #dc2626;
+}
+
+.timeBlock {
+  text-align: right;
+  line-height: 1.18;
+}
+
+.time {
+  font-size: clamp(1rem, 1.25vw, 1.42rem);
+  font-weight: 800;
+  color: var(--kiosk-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.date {
+  font-size: clamp(0.74rem, 0.84vw, 0.95rem);
+  font-weight: 600;
+  color: var(--kiosk-text-secondary);
+}
+
+@media (max-width: 960px) {
+  .subtitle {
+    display: none;
+  }
+}

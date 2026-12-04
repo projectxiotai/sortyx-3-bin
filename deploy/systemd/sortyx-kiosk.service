@@ -1,0 +1,19 @@
+[Unit]
+Description=Sortyx 2.0 Kiosk Browser (Chromium Fullscreen)
+After=graphical.target sortyx-frontend.service
+Wants=graphical.target sortyx-frontend.service
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+Environment=DISPLAY=:0
+Environment=XAUTHORITY=%h/.Xauthority
+ExecStartPre=/bin/sleep 5
+ExecStart=__PROJECT_DIR__/scripts/run_kiosk.sh http://localhost:5173
+Restart=always
+RestartSec=5
+User=__USER__
+Group=__USER__
+
+[Install]
+WantedBy=graphical.target

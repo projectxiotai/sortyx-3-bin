@@ -1,0 +1,23 @@
+# Sortyx 2.0 — Raspberry Pi OS Dependencies (Pi 4 / Pi 5, Bookworm & Trixie ARM64)
+# Install from repo root: pip install -r backend/requirements-rpi.txt
+# Or from root wrapper:    pip install -r requirements-rpi.txt
+#
+# System apt prerequisites on Raspberry Pi OS:
+#   sudo apt update && sudo apt install -y \
+#     python3-venv python3-pip python3-dev build-essential swig liblgpio-dev \
+#     i2c-tools python3-smbus v4l-utils nodejs npm curl mpv ffmpeg chromium
+
+-r requirements.txt
+
+# Real hand-landmark detection (ARM64 Linux wheels; required for reliable hand detection)
+mediapipe>=0.10.14,<0.11.0
+
+# Raspberry Pi GPIO bit-banging — HC-SR04 ultrasonic / HX711 load cells (Pi 5 RP1 compatible)
+rpi-lgpio>=0.6,<1.0.0
+gpiod>=2.2.2,<3.0.0
+
+# I2C bus & PCA9685 16-channel PWM servo controller
+smbus2>=0.5.0,<1.0.0
+adafruit-blinka>=8.0.0
+adafruit-circuitpython-servokit>=1.3.18,<2.0.0
+adafruit-circuitpython-pca9685>=3.4.17,<4.0.0

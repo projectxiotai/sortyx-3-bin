@@ -1,0 +1,21 @@
+[Unit]
+Description=Sortyx 2.0 Backend API (FastAPI)
+After=network-online.target sound.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=__PROJECT_DIR__/backend
+ExecStart=__PROJECT_DIR__/scripts/run_backend.sh
+Restart=always
+RestartSec=3
+Environment=PYTHONUNBUFFERED=1
+Environment=XDG_RUNTIME_DIR=/run/user/%U
+Environment=PULSE_SERVER=unix:/run/user/%U/pulse/native
+Environment=DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/%U/bus
+# Run as the project user on Raspberry Pi (set by installer)
+User=__USER__
+Group=__USER__
+
+[Install]
+WantedBy=multi-user.target

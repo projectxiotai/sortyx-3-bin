@@ -1,0 +1,236 @@
+/* ── Center Panel: Live Camera Feed ──────────────────────────────── */
+
+.wrapper {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: var(--kiosk-surface);
+  border: 1px solid var(--kiosk-border);
+  border-radius: var(--radius-panel);
+  padding: clamp(8px, 1vh, 14px);
+  box-shadow: var(--shadow-panel);
+  gap: clamp(6px, 0.8vh, 10px);
+}
+
+.panelHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--kiosk-border-subtle);
+}
+
+.panelTitleGroup {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.panelTitle {
+  font-size: clamp(0.88rem, 1vw, 1.14rem);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--kiosk-text);
+}
+
+.headerPills {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 11px;
+  border-radius: var(--radius-pill);
+  font-size: clamp(0.76rem, 0.85vw, 0.96rem);
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.badgeLive {
+  background: var(--color-success-bg);
+  color: #166534;
+}
+
+.badgeSorting {
+  background: var(--color-primary-bg);
+  color: var(--color-primary);
+}
+
+.badgeOffline {
+  background: var(--color-error-bg);
+  color: #991b1b;
+}
+
+.badgeAI {
+  background: var(--kiosk-surface-alt);
+  border: 1px solid var(--kiosk-border-subtle);
+  color: var(--kiosk-text-secondary);
+}
+
+.badgeQuota {
+  background: var(--color-warning-bg);
+  color: #92400e;
+}
+
+.liveDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: pulseOpacity 1.6s ease-in-out infinite;
+}
+
+.viewport {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  background: #0f172a;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.feedFrame {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.feedImage {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.feedImageHidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Corner viewfinder guides */
+.corners {
+  position: absolute;
+  inset: 16px;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.corner {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  border-color: rgba(255, 255, 255, 0.55);
+  border-style: solid;
+}
+
+.cornerTL { top: 0; left: 0; border-width: 2px 0 0 2px; border-radius: 4px 0 0 0; }
+.cornerTR { top: 0; right: 0; border-width: 2px 2px 0 0; border-radius: 0 4px 0 0; }
+.cornerBL { bottom: 0; left: 0; border-width: 0 0 2px 2px; border-radius: 0 0 0 4px; }
+.cornerBR { bottom: 0; right: 0; border-width: 0 2px 2px 0; border-radius: 0 0 4px 0; }
+
+/* Unavailable Placeholder */
+.placeholder {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: #0f172a;
+  color: #cbd5e1;
+  text-align: center;
+  padding: var(--space-lg);
+}
+
+.placeholderIcon {
+  color: #64748b;
+}
+
+.placeholderTitle {
+  font-size: clamp(1.1rem, 1.35vw, 1.55rem);
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.placeholderSub {
+  font-size: clamp(0.86rem, 0.98vw, 1.1rem);
+  color: #94a3b8;
+  max-width: 380px;
+}
+
+/* Bottom contextual overlays inside viewport */
+.overlayBanner {
+  position: absolute;
+  bottom: clamp(8px, 1.2vh, 16px);
+  left: clamp(8px, 1vw, 16px);
+  right: clamp(8px, 1vw, 16px);
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: clamp(8px, 1vh, 12px) clamp(12px, 1.2vw, 20px);
+  border-radius: var(--radius-sm);
+  font-size: clamp(0.92rem, 1.12vw, 1.32rem);
+  font-weight: 700;
+  color: #ffffff;
+  text-align: center;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.35);
+  animation: fadeIn 200ms ease;
+}
+
+.bannerGuidance {
+  background: rgba(15, 23, 42, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.bannerReposition {
+  background: rgba(180, 83, 9, 0.94);
+}
+
+.bannerDepositGlassMetal {
+  background: rgba(37, 99, 235, 0.95);
+}
+
+.bannerDepositRecyclable {
+  background: rgba(21, 128, 61, 0.95);
+}
+
+.bannerDepositNonRecyclable {
+  background: rgba(51, 65, 85, 0.95);
+}
+
+.bannerManualReview {
+  background: rgba(185, 28, 28, 0.95);
+  flex-direction: column;
+  gap: 2px;
+}
+
+.bannerTitle {
+  font-size: clamp(0.98rem, 1.22vw, 1.42rem);
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.bannerSub {
+  font-size: clamp(0.82rem, 0.95vw, 1.08rem);
+  font-weight: 500;
+  opacity: 0.94;
+}

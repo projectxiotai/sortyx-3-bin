@@ -1,0 +1,3 @@
+# Sortyx 2.0 — Raspberry Pi Dependencies Wrapper
+# Allows installing directly from repository root via: pip install -r requirements-rpi.txt
+-r backend/requirements-rpi.txt

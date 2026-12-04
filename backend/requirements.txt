@@ -1,0 +1,34 @@
+# Sortyx 2.0 — Backend Dependencies (Raspberry Pi OS / Linux)
+# Core API, computer vision, audio synthesis, cloud sync, and test tooling.
+# On Raspberry Pi 5 hardware, install via: pip install -r backend/requirements-rpi.txt
+#
+# NOTE (keep the install lean):
+# - Use opencv-python-headless (do NOT add opencv-python alongside it).
+# - numpy is capped at <2.0 because mediapipe 0.10.x wheels require NumPy 1.x.
+
+# Web framework & server
+fastapi>=0.115.6,<1.0.0
+uvicorn[standard]>=0.34.0,<1.0.0
+python-multipart>=0.0.20,<1.0.0
+
+# Computer vision
+numpy>=1.26.4,<2.0.0  # mediapipe 0.10.x requires NumPy 1.x
+opencv-python-headless>=4.10.0.84,<6.0.0
+
+# Data & configuration
+pydantic>=2.11.7,<3.0.0
+pydantic-settings>=2.7.1,<3.0.0
+python-dotenv>=1.0.1,<2.0.0
+pyyaml>=6.0.2,<7.0.0
+
+# Networking, cloud sync & voice synthesis
+requests>=2.32.3,<3.0.0
+httpx>=0.28.1,<1.0.0
+websockets>=14.1,<16.0.0  # supabase/realtime requires websockets<16,>=11
+paho-mqtt>=1.6.1,<3.0.0  # MQTT telemetry ingestion from device
+supabase>=2.10.0,<3.0.0
+edge-tts>=7.3.0,<8.0.0
+
+# Testing
+pytest>=8.3.4,<10.0.0
+pytest-asyncio>=0.24.0,<2.0.0

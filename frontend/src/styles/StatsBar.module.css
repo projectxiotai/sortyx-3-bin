@@ -1,0 +1,165 @@
+/* ── Left Panel: Daily Statistics ────────────────────────────────── */
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--kiosk-surface);
+  border: 1px solid var(--kiosk-border);
+  border-radius: var(--radius-panel);
+  padding: clamp(6px, 0.85vh, 12px);
+  box-shadow: var(--shadow-panel);
+  gap: clamp(5px, 0.65vh, 9px);
+}
+
+.panelHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: clamp(4px, 0.6vh, 8px);
+  border-bottom: 1px solid var(--kiosk-border-subtle);
+}
+
+.panelTitleGroup {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.panelIcon {
+  color: var(--color-primary);
+  display: flex;
+  align-items: center;
+}
+
+.panelTitle {
+  font-size: clamp(0.88rem, 1vw, 1.14rem);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--kiosk-text);
+}
+
+.dayTag {
+  font-size: clamp(0.7rem, 0.78vw, 0.88rem);
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--kiosk-surface-alt);
+  border: 1px solid var(--kiosk-border-subtle);
+  color: var(--kiosk-text-secondary);
+  text-transform: uppercase;
+}
+
+.dayTagUnavailable {
+  background: var(--color-error-bg);
+  border-color: #fca5a5;
+  color: #991b1b;
+}
+
+.dayTagLoading {
+  background: var(--color-primary-bg);
+  border-color: var(--color-primary-border);
+  color: var(--color-primary);
+}
+
+.cards {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(4px, 0.55vh, 8px);
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.metricCard {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: clamp(4px, 0.6vh, 10px) clamp(8px, 0.85vw, 14px);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--kiosk-border-subtle);
+  border-left: 4px solid var(--kiosk-border);
+  background: var(--kiosk-surface-alt);
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.metricTotal {
+  background: #f8fafc;
+  border-color: var(--color-primary-border);
+  border-left-color: var(--color-primary);
+}
+
+.metricGlassMetal {
+  border-left-color: var(--bin-glass-color);
+  background: #f8fbff;
+}
+
+.metricRecyclable {
+  border-left-color: var(--bin-recyclable-color);
+  background: #f6fef9;
+}
+
+.metricNonRecyclable {
+  border-left-color: var(--bin-non-recyclable-color);
+  background: #f8fafc;
+}
+
+.metricLabel {
+  font-size: clamp(0.66rem, 0.74vw, 0.88rem);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--kiosk-text-secondary);
+  margin-bottom: 1px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.metricValue {
+  font-size: clamp(1.15rem, 1.72vw, 2.1rem);
+  font-weight: 800;
+  line-height: 1.04;
+  color: var(--kiosk-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.metricTotal .metricValue {
+  font-size: clamp(1.38rem, 1.98vw, 2.4rem);
+  color: var(--color-primary);
+}
+
+.metricGlassMetal .metricValue {
+  color: var(--bin-glass-color);
+}
+
+.metricRecyclable .metricValue {
+  color: var(--bin-recyclable-color);
+}
+
+.metricNonRecyclable .metricValue {
+  color: var(--bin-non-recyclable-color);
+}
+
+.metricUnavailable {
+  color: var(--kiosk-text-muted) !important;
+}
+
+.footerNote {
+  font-size: clamp(0.68rem, 0.74vw, 0.85rem);
+  font-weight: 600;
+  color: var(--kiosk-text-muted);
+  text-align: center;
+  padding-top: 2px;
+}
+
+@media (max-height: 560px) {
+  .footerNote {
+    display: none;
+  }
+}

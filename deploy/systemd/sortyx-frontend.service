@@ -1,0 +1,17 @@
+[Unit]
+Description=Sortyx 2.0 Frontend Web Server (Vite Preview)
+After=network-online.target sortyx-backend.service
+Wants=network-online.target sortyx-backend.service
+
+[Service]
+Type=simple
+WorkingDirectory=__PROJECT_DIR__/frontend
+ExecStart=__PROJECT_DIR__/scripts/run_frontend.sh
+Restart=always
+RestartSec=3
+Environment=NODE_ENV=production
+User=__USER__
+Group=__USER__
+
+[Install]
+WantedBy=multi-user.target

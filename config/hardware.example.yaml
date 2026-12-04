@@ -1,0 +1,79 @@
+﻿# ============================================
+# Sortyx 2.0 — Hardware Configuration
+# ============================================
+# This file is used as a reference/config template for hardware values.
+# The backend loads environment variables from backend/.env via pydantic-settings.
+# Some tools/schemas may also read YAML config from config/hardware.yaml.
+#
+# Use -1 or NOT_CONFIGURED-style placeholders only where your tooling accepts
+# them; the runtime hardware settings are primarily driven by backend/.env.
+# ============================================
+
+pca9685:
+  i2c_address: 0x40
+  i2c_bus: 1
+  pwm_frequency: 50
+
+servos:
+  glass_metal:
+    channel: -1           # PCA9685 channel (0-15)
+    open_angle: 50
+    close_angle: 0
+    min_pulse_us: 500
+    max_pulse_us: 2500
+    range_degrees: 180
+  recyclable:
+    channel: -1
+    open_angle: 50
+    close_angle: 0
+    min_pulse_us: 500
+    max_pulse_us: 2500
+    range_degrees: 180
+  non_recyclable:
+    channel: -1
+    open_angle: 50
+    close_angle: 0
+    min_pulse_us: 500
+    max_pulse_us: 2500
+    range_degrees: 180
+
+ultrasonic_sensors:
+  glass_metal:
+    trigger_pin: -1       # BCM GPIO pin
+    echo_pin: -1          # BCM GPIO pin
+    empty_distance_cm: 33.0
+    full_distance_cm: 6.0
+    timeout_ms: 50
+  recyclable:
+    trigger_pin: -1
+    echo_pin: -1
+    empty_distance_cm: 33.0
+    full_distance_cm: 6.0
+    timeout_ms: 50
+  non_recyclable:
+    trigger_pin: -1
+    echo_pin: -1
+    empty_distance_cm: 33.0
+    full_distance_cm: 6.0
+    timeout_ms: 50
+
+weight_sensors:
+  glass_metal:
+    dout_pin: -1
+    sck_pin: -1
+    tare_offset: 0.0
+    calibration_factor: 1.0
+  recyclable:
+    dout_pin: -1
+    sck_pin: -1
+    tare_offset: 0.0
+    calibration_factor: 1.0
+  non_recyclable:
+    dout_pin: -1
+    sck_pin: -1
+    tare_offset: 0.0
+    calibration_factor: 1.0
+
+external_power:
+  voltage: 5.0
+  supply_connected: false

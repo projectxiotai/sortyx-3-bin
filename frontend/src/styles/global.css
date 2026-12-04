@@ -1,0 +1,172 @@
+/* ── Sortyx 2.0 — Industrial Kiosk Design System ─────────────────── */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+:root {
+  /* Core Neutral & Industrial Palette */
+  --kiosk-bg: #eef2f6;
+  --kiosk-surface: #ffffff;
+  --kiosk-surface-alt: #f8fafc;
+  --kiosk-border: #cbd5e1;
+  --kiosk-border-subtle: #e2e8f0;
+  --kiosk-text: #0f172a;
+  --kiosk-text-secondary: #475569;
+  --kiosk-text-muted: #64748b;
+
+  /* Brand Accent (restrained Sortyx deep slate/indigo) */
+  --color-primary: #1d4ed8;
+  --color-primary-bg: #eff6ff;
+  --color-primary-border: #bfdbfe;
+
+  /* ── Centralized 3-Bin Visual Identities (Dark Surfaces + Vibrant Borders & Glow) ──
+     Replace hex tokens below in one place to customize final kiosk bin colours. */
+
+  /* Bin 1: Glass / Metal — Blue */
+  --bin-glass-color: #2563eb;
+  --bin-glass-bright: #3b82f6;
+  --bin-glass-bg: #08142b;
+  --bin-glass-bg-elevated: #0e2247;
+  --bin-glass-border: #3b82f6;
+  --bin-glass-border-active: #60a5fa;
+  --bin-glass-glow: 0 0 14px rgba(59, 130, 246, 0.28), inset 0 1px 0 rgba(147, 197, 253, 0.14);
+  --bin-glass-glow-active: 0 0 24px rgba(59, 130, 246, 0.62), 0 0 0 2px rgba(96, 165, 250, 0.72);
+  --bin-glass-title: #93c5fd;
+  --bin-glass-vessel-bg: #040c1a;
+  --bin-glass-fill: #2563eb;
+  --bin-glass-fill-top: #60a5fa;
+  --bin-glass-badge-bg: rgba(37, 99, 235, 0.28);
+
+  /* Bin 2: Recyclable — Green */
+  --bin-recyclable-color: #16a34a;
+  --bin-recyclable-bright: #22c55e;
+  --bin-recyclable-bg: #071f14;
+  --bin-recyclable-bg-elevated: #0c3120;
+  --bin-recyclable-border: #22c55e;
+  --bin-recyclable-border-active: #4ade80;
+  --bin-recyclable-glow: 0 0 14px rgba(34, 197, 94, 0.26), inset 0 1px 0 rgba(134, 239, 172, 0.14);
+  --bin-recyclable-glow-active: 0 0 24px rgba(34, 197, 94, 0.60), 0 0 0 2px rgba(74, 222, 128, 0.72);
+  --bin-recyclable-title: #86efac;
+  --bin-recyclable-vessel-bg: #04140c;
+  --bin-recyclable-fill: #16a34a;
+  --bin-recyclable-fill-top: #4ade80;
+  --bin-recyclable-badge-bg: rgba(22, 163, 74, 0.28);
+
+  /* Bin 3: Non-Recyclable — Grey */
+  --bin-non-recyclable-color: #64748b;
+  --bin-non-recyclable-bright: #94a3b8;
+  --bin-non-recyclable-bg: #141821;
+  --bin-non-recyclable-bg-elevated: #1e2533;
+  --bin-non-recyclable-border: #94a3b8;
+  --bin-non-recyclable-border-active: #cbd5e1;
+  --bin-non-recyclable-glow: 0 0 12px rgba(148, 163, 184, 0.22), inset 0 1px 0 rgba(226, 232, 240, 0.12);
+  --bin-non-recyclable-glow-active: 0 0 22px rgba(203, 213, 225, 0.48), 0 0 0 2px rgba(226, 232, 240, 0.68);
+  --bin-non-recyclable-title: #e2e8f0;
+  --bin-non-recyclable-vessel-bg: #0b0e14;
+  --bin-non-recyclable-fill: #64748b;
+  --bin-non-recyclable-fill-top: #cbd5e1;
+  --bin-non-recyclable-badge-bg: rgba(148, 163, 184, 0.24);
+
+  /* Dark Bin Card Typography & Capacity Threshold Accents */
+  --bin-card-value: #f8fafc;
+  --bin-card-label: #cbd5e1;
+  --bin-card-status: #94a3b8;
+  --bin-card-unavailable: #64748b;
+  --bin-card-warn: #fbbf24;
+  --bin-card-warn-fill: #f59e0b;
+  --bin-card-warn-glow: 0 0 18px rgba(245, 158, 11, 0.42);
+  --bin-card-crit: #f87171;
+  --bin-card-crit-fill: #ef4444;
+  --bin-card-crit-glow: 0 0 20px rgba(239, 68, 68, 0.52);
+
+  /* Aliases shared by StatsBar, CameraFeed, and DetectedWaste indicators */
+  --color-glass-metal: var(--bin-glass-color);
+  --color-glass-metal-bg: #eff6ff;
+  --color-glass-metal-border: #93c5fd;
+
+  --color-recyclable: var(--bin-recyclable-color);
+  --color-recyclable-bg: #f0fdf4;
+  --color-recyclable-border: #86efac;
+
+  --color-non-recyclable: var(--bin-non-recyclable-color);
+  --color-non-recyclable-bg: #f1f5f9;
+  --color-non-recyclable-border: #cbd5e1;
+
+  /* Semantic Status */
+  --color-success: #16a34a;
+  --color-success-bg: #dcfce7;
+  --color-warning: #d97706;
+  --color-warning-bg: #fef3c7;
+  --color-error: #dc2626;
+  --color-error-bg: #fee2e2;
+
+  /* Shadows & Radii */
+  --shadow-panel: 0 1px 3px rgba(15, 23, 42, 0.06);
+  --radius-panel: 12px;
+  --radius-sm: 8px;
+  --radius-pill: 9999px;
+
+  /* Spacing */
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 12px;
+  --space-lg: 16px;
+  --space-xl: 20px;
+
+  /* Typography */
+  --font-family: system-ui, -apple-system, 'Inter', 'Segoe UI', Roboto, sans-serif;
+}
+
+html,
+body {
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+  font-family: var(--font-family);
+  font-size: 16px;
+  color: var(--kiosk-text);
+  background: var(--kiosk-bg);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  user-select: none;
+}
+
+#root {
+  height: 100%;
+  width: 100%;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+}
+
+button {
+  cursor: pointer;
+  border: none;
+  background: none;
+  font-family: inherit;
+}
+
+@keyframes pulseOpacity {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
