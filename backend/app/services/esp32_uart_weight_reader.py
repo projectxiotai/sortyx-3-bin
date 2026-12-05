@@ -52,6 +52,75 @@ _LEGACY_LINE = re.compile(
 )
 
 UpdateCallback = Callable[[int, float, Optional[float], bool], Awaitable[None]]
+UltrasonicCallback = Callable[[int, Optional[float], bool], Awaitable[None]]
+
+# Known USB-to-UART bridge VIDs and description keywords for ESP32 auto-detection.
+_ESP32_USB_VIDS = {0x10C4, 0x1A86, 0x0403, 0x303A}
+_ESP32_PORT_KEYWORDS = (
+    "cp210",
+    "ch340",
+    "ch341",
+    "ch910",
+    "ftdi",
+    "usb-serial",
+    "usb serial",
+    "uart",
+    "esp32",
+    "espressif",
+    "silicon labs",
+)
+
+
+def resolve_esp32_serial_port(configured_port: Optional[str]) -> Optional[str]:
+    """Resolve the serial port to open for the ESP32 UART bridge.
+
+    When ``configured_port`` is a concrete device path/name (e.g. ``COM5`` or
+    ``/dev/ttyUSB0``), returns it unchanged. When it is ``None``, empty, or
+    ``"auto"`` (case-insensitive), scans available serial ports via
+    ``serial.tools.list_ports`` for ESP32 USB-UART bridges.
+    """
+    raw = (configured_port or "").strip()
+    if raw and raw.lower() != "auto":
+        return raw
+
+    try:
+        from serial.tools import list_ports  # type: ignore
+
+        ports = list(list_ports.comports())
+    except Exception as exc:
+        logger.debug("Serial port enumeration failed: %s", exc)
+        return None
+
+    scored: List[Tuple[int, str]] = []
+    for p in ports:
+        dev = getattr(p, "device", "") or ""
+        if not dev:
+            continue
+        vid = getattr(p, "vid", None)
+        desc = " ".join(
+            str(x or "")
+            for x in (
+                getattr(p, "description", ""),
+                getattr(p, "manufacturer", ""),
+                getattr(p, "product", ""),
+                getattr(p, "hwid", ""),
+            )
+        ).lower()
+
+        score = 0
+        if vid in _ESP32_USB_VIDS:
+            score += 10
+        if any(kw in desc for kw in _ESP32_PORT_KEYWORDS):
+            score += 5
+        if "/dev/ttyusb" in dev.lower() or "/dev/ttyacm" in dev.lower():
+            score += 3
+        if score > 0:
+            scored.append((score, dev))
+
+    if not scored:
+        return None
+    scored.sort(key=lambda item: (-item[0], item[1]))
+    return scored[0][1]
 
 
 class ESP32UartWeightReader:
@@ -65,6 +134,7 @@ class ESP32UartWeightReader:
         weight_delta_g: float = 1.0,
         db_sync_every: int = 30,
         db_sync: Optional[Callable[[int, float, Optional[float]], Awaitable[None]]] = None,
+        reconnect_interval_s: float = 3.0,
     ) -> None:
         self.port = port
         self.baud = baud
@@ -72,8 +142,10 @@ class ESP32UartWeightReader:
         self.weight_delta_g = max(0.0, weight_delta_g)
         self.db_sync_every = max(1, db_sync_every)
         self._db_sync = db_sync
+        self.reconnect_interval_s = max(0.5, reconnect_interval_s)
+        self._resolved_port: Optional[str] = None
 
-        # Latest accepted values per bin number (1..4)
+        # Latest accepted weight values per bin number (1..3)
         self._latest_raw: Dict[int, float] = {}
         self._latest_weight: Dict[int, Optional[float]] = {}
         self._latest_signal_ok: Dict[int, bool] = {}
@@ -81,18 +153,29 @@ class ESP32UartWeightReader:
         self._last_pushed_weight: Dict[int, Optional[float]] = {}
         self._push_count: Dict[int, int] = {}
 
+        # Latest accepted ultrasonic values per bin number (1..3)
+        self._latest_distance: Dict[int, Optional[float]] = {}
+        self._latest_dist_signal_ok: Dict[int, bool] = {}
+        self._last_dist_update_ts: Dict[int, float] = {}
+
         self._running = False
         self._reader_task: Optional[asyncio.Task] = None
         self._serial = None
         self._callbacks: list[UpdateCallback] = []
+        self._ultrasonic_callbacks: list[UltrasonicCallback] = []
         self._update_event = asyncio.Event()
 
     # -- Subscription ------------------------------------------------------
 
     def add_update_callback(self, callback: UpdateCallback) -> None:
-        """Register an async callback invoked on every accepted reading."""
+        """Register an async callback invoked on every accepted weight reading."""
         if callback not in self._callbacks:
             self._callbacks.append(callback)
+
+    def add_ultrasonic_callback(self, callback: UltrasonicCallback) -> None:
+        """Register an async callback invoked on every accepted ultrasonic reading."""
+        if callback not in self._ultrasonic_callbacks:
+            self._ultrasonic_callbacks.append(callback)
 
     async def wait_for_update(self, timeout: float = 5.0) -> bool:
         """Await until at least one new reading arrives (or timeout)."""
@@ -140,11 +223,7 @@ class ESP32UartWeightReader:
         return None
 
     @staticmethod
-    def parse_json_packet(line: str) -> Optional[List[Tuple[int, float, Optional[float], bool]]]:
-        """Parse an ESP32 JSON packet like:
-        ``{"weight1":9.52,"weight2":0.00,"weight3":11.30,"total":20.82,"counter":41}``
-        into a list of ``(bin_number, raw_counts, weight_g, signal_ok)`` tuples for bins 1..3.
-        """
+    def _parse_json_dict(line: str) -> Optional[Dict[str, Any]]:
         text = line.strip()
         if not text.startswith("{"):
             return None
@@ -152,7 +231,16 @@ class ESP32UartWeightReader:
             data = json.loads(text)
         except Exception:
             return None
-        if not isinstance(data, dict):
+        return data if isinstance(data, dict) else None
+
+    @classmethod
+    def parse_json_packet(cls, line: str) -> Optional[List[Tuple[int, float, Optional[float], bool]]]:
+        """Parse an ESP32 JSON packet like:
+        ``{"weight1":9.52,"weight2":0.00,"weight3":11.30,"total":20.82,"counter":41}``
+        into a list of ``(bin_number, raw_counts, weight_g, signal_ok)`` tuples for bins 1..3.
+        """
+        data = cls._parse_json_dict(line)
+        if data is None:
             return None
 
         results: List[Tuple[int, float, Optional[float], bool]] = []
@@ -169,6 +257,32 @@ class ESP32UartWeightReader:
             results.append((bin_num, raw, weight_g, True))
         return results or None
 
+    @classmethod
+    def parse_json_distances(cls, line: str) -> Optional[List[Tuple[int, Optional[float], bool]]]:
+        """Parse ultrasonic distance fields (``dist1``..``dist3``) from an ESP32 JSON packet.
+
+        Negative values (such as ``-1.0`` on sensor timeout/out-of-range) are
+        mapped to ``(bin_num, None, False)`` so they are never treated as 100% full.
+        """
+        data = cls._parse_json_dict(line)
+        if data is None:
+            return None
+
+        results: List[Tuple[int, Optional[float], bool]] = []
+        for bin_num in (1, 2, 3):
+            key = f"dist{bin_num}"
+            if key not in data or data[key] is None:
+                continue
+            try:
+                dist_cm = float(data[key])
+            except (TypeError, ValueError):
+                continue
+            if dist_cm < 0.0:
+                results.append((bin_num, None, False))
+            else:
+                results.append((bin_num, round(dist_cm, 2), True))
+        return results or None
+
     # -- Ingestion ---------------------------------------------------------
 
     async def ingest(self, line: str) -> bool:
@@ -181,14 +295,24 @@ class ESP32UartWeightReader:
             logger.warning("ESP32 UART reported hardware error: %s", text)
             return False
 
-        json_readings = self.parse_json_packet(text)
-        if json_readings:
-            for bin_num, raw, weight_g, signal_ok in json_readings:
-                self._latest_raw[bin_num] = raw
-                self._latest_weight[bin_num] = weight_g
-                self._latest_signal_ok[bin_num] = signal_ok
-                self._last_update_ts[bin_num] = time.time()
-                await self._notify(bin_num, raw, weight_g, signal_ok)
+        json_weights = self.parse_json_packet(text)
+        json_dists = self.parse_json_distances(text)
+        if json_weights or json_dists:
+            now = time.time()
+            if json_weights:
+                for bin_num, raw, weight_g, signal_ok in json_weights:
+                    self._latest_raw[bin_num] = raw
+                    self._latest_weight[bin_num] = weight_g
+                    self._latest_signal_ok[bin_num] = signal_ok
+                    self._last_update_ts[bin_num] = now
+                    await self._notify(bin_num, raw, weight_g, signal_ok)
+            if json_dists:
+                for bin_num, dist_cm, signal_ok in json_dists:
+                    self._latest_distance[bin_num] = dist_cm
+                    self._latest_dist_signal_ok[bin_num] = signal_ok
+                    if signal_ok and dist_cm is not None:
+                        self._last_dist_update_ts[bin_num] = now
+                    await self._notify_ultrasonic(bin_num, dist_cm, signal_ok)
             return True
 
         parsed = self.parse_line(text)
@@ -203,6 +327,15 @@ class ESP32UartWeightReader:
 
         await self._notify(bin_num, raw, weight_g, signal_ok)
         return True
+
+    async def _notify_ultrasonic(
+        self, bin_num: int, distance_cm: Optional[float], signal_ok: bool
+    ) -> None:
+        for cb in list(self._ultrasonic_callbacks):
+            try:
+                await cb(bin_num, distance_cm, signal_ok)
+            except Exception as exc:
+                logger.debug("ESP32 UART ultrasonic callback failed: %s", exc)
 
     async def _notify(
         self, bin_num: int, raw: float, weight_g: Optional[float], signal_ok: bool
@@ -251,6 +384,13 @@ class ESP32UartWeightReader:
     def is_signal_ok(self, bin_num: int) -> bool:
         return self._latest_signal_ok.get(bin_num, False)
 
+    def get_distance_cm(self, bin_num: int) -> Optional[float]:
+        return self._latest_distance.get(bin_num)
+
+    def is_distance_fresh(self, bin_num: int) -> bool:
+        ts = self._last_dist_update_ts.get(bin_num)
+        return ts is not None and (time.time() - ts) <= self.stale_s
+
     def is_fresh(self, bin_num: int) -> bool:
         """True when a reading arrived within the stale window."""
         ts = self._last_update_ts.get(bin_num)
@@ -270,7 +410,9 @@ class ESP32UartWeightReader:
         """Small status payload for diagnostics endpoints/logs."""
         return {
             "enabled": self._running,
+            "connected": self._serial is not None and getattr(self._serial, "is_open", True),
             "port": self.port,
+            "resolved_port": self._resolved_port,
             "baud": self.baud,
             "bins": {
                 str(n): {
@@ -278,6 +420,9 @@ class ESP32UartWeightReader:
                     "weight_g": self._latest_weight.get(n),
                     "signal_ok": self._latest_signal_ok.get(n, False),
                     "fresh": self.is_fresh(n),
+                    "distance_cm": self._latest_distance.get(n),
+                    "dist_signal_ok": self._latest_dist_signal_ok.get(n, False),
+                    "dist_fresh": self.is_distance_fresh(n),
                 }
                 for n in (1, 2, 3)
             },
@@ -286,41 +431,52 @@ class ESP32UartWeightReader:
     # -- Serial lifecycle ---------------------------------------------------
 
     async def _open_serial(self) -> bool:
-        """Open the UART port. Uses pyserial-asyncio when available, else pyserial."""
+        """Resolve and open the UART port. Uses pyserial-asyncio when available, else pyserial."""
+        target_port = await asyncio.to_thread(resolve_esp32_serial_port, self.port)
+        if not target_port:
+            self._resolved_port = None
+            return False
+        self._resolved_port = target_port
+
         try:
             import serial_asyncio  # type: ignore
 
             self._serial, _ = await serial_asyncio.open_serial_connection(
-                url=self.port, baudrate=self.baud
+                url=target_port, baudrate=self.baud
             )
             logger.info(
                 "ESP32 UART connected on %s @ %d baud (pyserial-asyncio).",
-                self.port, self.baud,
+                target_port, self.baud,
             )
             return True
         except ImportError:
             pass
         except Exception as exc:
-            logger.warning("pyserial-asyncio open failed on %s: %s", self.port, exc)
+            logger.warning("pyserial-asyncio open failed on %s: %s", target_port, exc)
 
         try:
             import serial  # type: ignore
 
-            self._serial = serial.Serial(self.port, self.baud, timeout=0.5)
+            self._serial = await asyncio.to_thread(
+                serial.Serial, target_port, self.baud, timeout=0.5
+            )
             logger.info(
                 "ESP32 UART connected on %s @ %d baud (pyserial, threaded reads).",
-                self.port, self.baud,
+                target_port, self.baud,
             )
             return True
         except Exception as exc:
-            logger.error("Cannot open ESP32 UART port %s: %s", self.port, exc)
+            logger.debug("Cannot open ESP32 UART port %s: %s", target_port, exc)
             self._serial = None
             return False
 
-    def _read_lines_threaded(self) -> list[str]:
-        """Blocking read of available lines from the serial port (worker thread)."""
+    def _read_lines_threaded(self) -> Tuple[list[str], bool]:
+        """Blocking read of available lines from the serial port (worker thread).
+
+        Returns ``(lines, disconnected)``.
+        """
         if self._serial is None:
-            return []
+            return [], True
         buf: list[str] = []
         try:
             while True:
@@ -333,30 +489,42 @@ class ESP32UartWeightReader:
                     continue
                 if len(buf) >= 64:  # safety cap per cycle
                     break
+            return buf, False
         except Exception as exc:
-            logger.debug("ESP32 UART read error: %s", exc)
-        return buf
+            logger.warning("ESP32 UART read error (device may be disconnected): %s", exc)
+            return buf, True
 
     async def _reader_loop(self) -> None:
-        """Continuously drain UART lines and ingest them."""
-        if not await self._open_serial():
-            logger.warning(
-                "ESP32 UART weight stream disabled (port %s unavailable). "
-                "Falling back to GPIO/simulation weight path.",
-                self.port,
-            )
-            return
-
-        logger.info("ESP32 UART weight reader loop started.")
+        """Continuously connect, drain UART lines, ingest them, and auto-reconnect."""
+        logger.info("ESP32 UART sensor reader loop started (configured port=%s).", self.port)
+        logged_waiting = False
         try:
             while self._running:
+                if self._serial is None or not getattr(self._serial, "is_open", True):
+                    if not await self._open_serial():
+                        if not logged_waiting:
+                            logger.warning(
+                                "ESP32 UART port (%s) not detected yet; will auto-retry every %.1fs.",
+                                self.port,
+                                self.reconnect_interval_s,
+                            )
+                            logged_waiting = True
+                        await asyncio.sleep(self.reconnect_interval_s)
+                        continue
+                    logged_waiting = False
+
                 if hasattr(self._serial, "readline") and getattr(self._serial, "is_open", True):
-                    lines = await asyncio.to_thread(self._read_lines_threaded)
+                    lines, disconnected = await asyncio.to_thread(self._read_lines_threaded)
                 else:
-                    lines = []
+                    lines, disconnected = [], True
+
                 for line in lines:
                     await self.ingest(line)
-                if not lines:
+
+                if disconnected:
+                    await self._close_serial()
+                    await asyncio.sleep(self.reconnect_interval_s)
+                elif not lines:
                     await asyncio.sleep(0.05)
         except asyncio.CancelledError:
             raise

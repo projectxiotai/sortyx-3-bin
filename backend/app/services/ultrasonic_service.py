@@ -106,6 +106,22 @@ class UltrasonicService:
         self._bg_task: Optional[asyncio.Task] = None
         self._running = False
 
+        # ESP32 UART ingestion mode (explicitly enabled via set_uart_mode or main.py)
+        self.uart_enabled: bool = False
+        self._supabase_ref: Any = None
+        self._last_synced_dist: Dict[BinId, Optional[float]] = {
+            BinId.GLASS_METAL: None,
+            BinId.RECYCLABLE: None,
+            BinId.NON_RECYCLABLE: None,
+        }
+        self._uart_sync_skip_count: Dict[BinId, int] = {
+            BinId.GLASS_METAL: 0,
+            BinId.RECYCLABLE: 0,
+            BinId.NON_RECYCLABLE: 0,
+        }
+        self._uart_dist_delta_cm: float = 0.5
+        self._uart_db_sync_every: int = int(getattr(settings.hardware, "esp32_db_sync_every", 30))
+
         self._init_sensors()
 
     def _sync_pins_from_settings(self, settings) -> None:
@@ -146,10 +162,13 @@ class UltrasonicService:
         return UltrasonicConfig()
 
     def _init_sensors(self) -> None:
-        """Initialize GPIO pin modes for configured sensors."""
+        """Initialize GPIO pin modes for configured sensors (skipped in UART mode)."""
         for b in BinId:
             cfg = self._get_bin_config(b)
-            if not cfg.is_configured:
+            if self.uart_enabled:
+                # In ESP32 UART mode, distances arrive over serial; start OFFLINE until first packet.
+                self._sensor_statuses[b] = SensorStatus.OFFLINE
+            elif not cfg.is_configured:
                 self._sensor_statuses[b] = SensorStatus.NOT_CONFIGURED
                 logger.info("Ultrasonic sensor for bin '%s' is NOT_CONFIGURED.", b.value)
             elif self.simulation_mode:
@@ -157,6 +176,124 @@ class UltrasonicService:
             else:
                 success = self.gpio.setup_pins(cfg.trigger_pin, cfg.echo_pin)
                 self._sensor_statuses[b] = SensorStatus.ONLINE if success else SensorStatus.ERROR
+
+    def set_uart_mode(self, enabled: bool) -> None:
+        """Enable or disable ESP32 UART ingestion mode."""
+        self.uart_enabled = bool(enabled)
+        if self.uart_enabled:
+            with self._state_lock:
+                for b in BinId:
+                    if self._last_good_distances.get(b) is None:
+                        self._sensor_statuses[b] = SensorStatus.OFFLINE
+            logger.info("Ultrasonic service using ESP32 UART stream (GPIO polling disabled).")
+
+    def set_supabase_ref(self, supabase_service: Any) -> None:
+        """Inject the SupabaseService used for ultrasonic UART persistence."""
+        self._supabase_ref = supabase_service
+
+    @staticmethod
+    def _bin_by_number(bin_number: int) -> Optional[BinId]:
+        return {
+            1: BinId.GLASS_METAL,
+            2: BinId.RECYCLABLE,
+            3: BinId.NON_RECYCLABLE,
+        }.get(bin_number)
+
+    async def ingest_uart_distance(
+        self,
+        bin_number: int,
+        distance_cm: Optional[float],
+        signal_ok: bool,
+    ) -> None:
+        """Apply one ESP32 UART ultrasonic reading: filter, cache, WS broadcast, and DB sync."""
+        bin_id = self._bin_by_number(bin_number)
+        if bin_id is None:
+            return
+
+        now_iso = get_utc_now().isoformat()
+        with self._state_lock:
+            if not signal_ok or distance_cm is None or distance_cm < 0.0:
+                self._consecutive_failures[bin_id] = self._consecutive_failures.get(bin_id, 0) + 1
+                last_good = self._last_good_distances.get(bin_id)
+                if last_good is None or self._consecutive_failures[bin_id] >= self.offline_threshold:
+                    self._sensor_statuses[bin_id] = SensorStatus.OFFLINE
+                status = self._sensor_statuses[bin_id]
+                dist_for_ui = last_good
+            else:
+                self._consecutive_failures[bin_id] = 0
+                self._sensor_statuses[bin_id] = SensorStatus.ONLINE
+                history = self._history[bin_id]
+                history.append(float(distance_cm))
+                if len(history) > self.filter_size:
+                    history.pop(0)
+                filtered = round(statistics.median(history), 2)
+                self._latest_distances[bin_id] = filtered
+                self._last_good_distances[bin_id] = filtered
+                self._last_read_at[bin_id] = now_iso
+                status = SensorStatus.ONLINE
+                dist_for_ui = filtered
+
+        fill_pct = self.calculate_fill_percentage(bin_id, dist_for_ui)
+        fill_avail = dist_for_ui is not None and status == SensorStatus.ONLINE
+
+        # Instant WebSocket broadcast so BinStatusCard updates immediately
+        try:
+            from app.api.websocket import ws_manager
+            from app.schemas.websocket import BinStatusUpdate
+
+            await ws_manager.broadcast(
+                BinStatusUpdate(
+                    bin_id=bin_id.value,
+                    bin_number=bin_id.bin_number,
+                    category=bin_id.value,
+                    display_name=bin_id.display_name,
+                    title=bin_id.full_title,
+                    fill_percentage=fill_pct,
+                    fill_available=fill_avail,
+                    fill_updated_at=self.get_last_read_at(bin_id),
+                    distance_cm=dist_for_ui,
+                    sensor_status=status,
+                )
+            )
+        except Exception as exc:
+            logger.debug("UART ultrasonic WS broadcast failed for bin %d: %s", bin_number, exc)
+
+        # Persist to Supabase on meaningful delta or heartbeat
+        await self._maybe_persist_uart_reading(bin_id, dist_for_ui, fill_pct, status)
+
+    async def _maybe_persist_uart_reading(
+        self,
+        bin_id: BinId,
+        distance_cm: Optional[float],
+        fill_percentage: float,
+        status: SensorStatus,
+    ) -> None:
+        supabase = self._supabase_ref
+        if supabase is None:
+            return
+        last_synced = self._last_synced_dist.get(bin_id)
+        changed = (
+            distance_cm is not None
+            and (last_synced is None or abs(distance_cm - last_synced) >= self._uart_dist_delta_cm)
+        )
+        skipped = self._uart_sync_skip_count.get(bin_id, 0)
+        heartbeat = skipped >= max(1, self._uart_db_sync_every)
+        if not (changed or heartbeat):
+            self._uart_sync_skip_count[bin_id] = skipped + 1
+            return
+
+        try:
+            ok = await supabase.record_sensor_reading(
+                category=bin_id.value,
+                distance_cm=distance_cm,
+                fill_percentage=fill_percentage,
+                sensor_status=status,
+            )
+            if ok:
+                self._last_synced_dist[bin_id] = distance_cm
+                self._uart_sync_skip_count[bin_id] = 0
+        except Exception as exc:
+            logger.debug("UART ultrasonic DB sync failed for %s: %s", bin_id.value, exc)
 
     def _ping_sensor_locked(self, cfg: UltrasonicConfig) -> Optional[float]:
         """Serialize GPIO trigger/echo pulses with a minimum inter-ping settle delay."""
@@ -181,6 +318,10 @@ class UltrasonicService:
         retains the previous known-good value and keeps ONLINE status until
         ``offline_threshold`` consecutive timeouts occur. Never fabricates distances.
         """
+        if self.uart_enabled:
+            with self._state_lock:
+                return self._last_good_distances.get(bin_id)
+
         cfg = self._get_bin_config(bin_id)
 
         if not cfg.is_configured:
@@ -376,7 +517,10 @@ class UltrasonicService:
                 break
 
     def start_background_polling(self) -> None:
-        """Start non-blocking periodic background sensor polling."""
+        """Start non-blocking periodic background sensor polling (skipped in UART mode)."""
+        if self.uart_enabled:
+            logger.info("Ultrasonic GPIO background polling skipped (ESP32 UART mode active).")
+            return
         if not self._running:
             self._running = True
             self._bg_task = asyncio.create_task(self._poll_loop())

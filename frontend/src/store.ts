@@ -302,10 +302,19 @@ export function mergeBinData(base: BinStatus, incoming: BinMergePayload, nowMs: 
   }
 
   if (hasWeightFields) {
-    const isCalibrated = Boolean(incoming.isCalibrated ?? incoming.is_calibrated ?? base.isCalibrated);
+    const incomingIsCalibrated = incoming.isCalibrated ?? incoming.is_calibrated;
+    const isCalibrated = Boolean(incomingIsCalibrated ?? base.isCalibrated);
     const loadCellConnected = Boolean(incoming.loadCellConnected ?? incoming.load_cell_connected ?? base.loadCellConnected);
-    const weightKg = toFiniteNumber(incoming.weightKg ?? incoming.weight_kg);
-    const weightG = toFiniteNumber(incoming.weightG ?? incoming.weight_g);
+    const rawWeightKg = toFiniteNumber(incoming.weightKg ?? incoming.weight_kg);
+    const rawWeightG = toFiniteNumber(incoming.weightG ?? incoming.weight_g);
+    const holdExistingWeight =
+      rawWeightG === null &&
+      rawWeightKg === null &&
+      base.weightG !== null &&
+      base.isCalibrated;
+    const weightKg = holdExistingWeight ? base.weightKg : rawWeightKg;
+    const weightG = holdExistingWeight ? base.weightG : rawWeightG;
+    const effectiveCalibrated = holdExistingWeight ? true : isCalibrated;
     const maxWeightG =
       incoming.maxWeightG !== undefined || incoming.max_weight_g !== undefined
         ? toFiniteNumber(incoming.maxWeightG ?? incoming.max_weight_g)
@@ -316,15 +325,19 @@ export function mergeBinData(base: BinStatus, incoming: BinMergePayload, nowMs: 
 
     const rawWeightPct = toFiniteNumber(incoming.weightPercentage ?? incoming.weight_percentage);
     const weightPercentage =
-      isCalibrated && loadCellConnected && weightCapacityConfigured && rawWeightPct !== null
+      effectiveCalibrated && loadCellConnected && weightCapacityConfigured && rawWeightPct !== null
         ? Math.round(Math.max(0, Math.min(100, rawWeightPct)) * 10) / 10
-        : null;
+        : holdExistingWeight
+          ? base.weightPercentage
+          : null;
 
-    const weightDisplay = String(
-      incoming.weightDisplay ??
-        incoming.weight_display ??
-        (isCalibrated && weightKg !== null ? `${weightKg.toFixed(2)} kg` : 'Not Calibrated'),
-    );
+    const weightDisplay = holdExistingWeight
+      ? base.weightDisplay
+      : String(
+          incoming.weightDisplay ??
+            incoming.weight_display ??
+            (effectiveCalibrated && weightKg !== null ? `${weightKg.toFixed(2)} kg` : 'Not Calibrated'),
+        );
     const loadCellStatus = String(
       incoming.loadCellStatus ??
         incoming.load_cell_status ??
@@ -337,18 +350,18 @@ export function mergeBinData(base: BinStatus, incoming: BinMergePayload, nowMs: 
 
     next = {
       ...next,
-      isCalibrated,
+      isCalibrated: effectiveCalibrated,
       loadCellConnected,
       loadCellStatus,
-      weightKg: isCalibrated ? weightKg : null,
-      weightG: isCalibrated ? weightG : null,
+      weightKg: effectiveCalibrated ? weightKg : null,
+      weightG: effectiveCalibrated ? weightG : null,
       weightPercentage,
       maxWeightG,
       weightCapacityConfigured,
       weightWarningPct: toFiniteNumber(incoming.weightWarningPct ?? incoming.weight_warning_pct) ?? base.weightWarningPct,
       weightCriticalPct: toFiniteNumber(incoming.weightCriticalPct ?? incoming.weight_critical_pct) ?? base.weightCriticalPct,
       weightUpdatedAt: weightUpdatedAt ?? null,
-      weightReceivedAtMs: weightPercentage !== null ? nowMs : null,
+      weightReceivedAtMs: weightPercentage !== null ? nowMs : holdExistingWeight ? base.weightReceivedAtMs : null,
       weightDisplay,
       rawCounts:
         incoming.rawCounts !== undefined || incoming.raw_counts !== undefined

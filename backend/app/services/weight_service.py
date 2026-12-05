@@ -213,6 +213,11 @@ class WeightService:
         """Inject the SupabaseService used for load-cell persistence."""
         self._supabase_ref = supabase_service
 
+    def register_ultrasonic_callback(self, callback: Any) -> None:
+        """Forward ESP32 UART ultrasonic readings to UltrasonicService when UART is enabled."""
+        if self._uart_reader is not None:
+            self._uart_reader.add_ultrasonic_callback(callback)
+
     def start_uart_reader(self) -> None:
         """Start the ESP32 UART stream reader (no-op when disabled)."""
         if self._uart_reader:
@@ -243,11 +248,10 @@ class WeightService:
         return self._controllers.get(bin_id)
 
     def is_calibrated(self, bin_id: BinId) -> bool:
-        """Check if load cell for a bin has valid calibration parameters (or fresh ESP32 UART grams)."""
+        """Check if load cell for a bin has valid calibration parameters (or held ESP32 UART grams)."""
         if (
             self.uart_active
             and self._uart_reader is not None
-            and self._uart_reader.is_fresh(bin_id.bin_number)
             and self._latest_weights.get(bin_id) is not None
         ):
             return True
@@ -378,7 +382,6 @@ class WeightService:
         uart_calibrated = (
             self.uart_active
             and self._uart_reader is not None
-            and self._uart_reader.is_fresh(bin_id.bin_number)
             and val_g is not None
         )
         is_cal = (ctrl.is_calibrated if ctrl else False) or uart_calibrated
@@ -403,8 +406,8 @@ class WeightService:
         # 2. DT pin actually toggles / recent real ADC samples received.
         wired = False
         if self.uart_active and self._uart_reader:
-            # ESP32 UART mode: wired == serial stream is fresh for this bin.
-            wired = self._uart_reader.is_fresh(bin_id.bin_number)
+            # ESP32 UART mode: wired once serial stream has delivered readings for this bin.
+            wired = self._uart_reader.is_fresh(bin_id.bin_number) or (val_g is not None)
         elif not self.simulation_mode and ctrl and getattr(ctrl, "_initialized", False) and getattr(ctrl, "_gpio", None) is not None:
             try:
                 if self._signal_ok.get(bin_id, False):
@@ -526,7 +529,10 @@ class WeightService:
         }
 
     def start_background_polling(self) -> None:
-        """Start non-blocking periodic background load cell polling."""
+        """Start non-blocking periodic background load cell polling (skipped in UART mode)."""
+        if self.uart_active:
+            logger.info("HX711 GPIO background polling skipped (ESP32 UART mode active).")
+            return
         if not self._running:
             self._running = True
             self._bg_task = asyncio.create_task(self._poll_loop())

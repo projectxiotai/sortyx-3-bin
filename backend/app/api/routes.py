@@ -238,6 +238,15 @@ async def get_camera_status(request: Request) -> Dict[str, Any]:
 STREAM_MAX_WIDTH = 640
 
 
+def _encode_mjpeg_frame(frame: Any, max_width: int = STREAM_MAX_WIDTH, quality: int = 70) -> tuple[bool, Any]:
+    """Downscale (when needed) and JPEG-encode off the asyncio event loop."""
+    h, w = frame.shape[:2]
+    if w > max_width:
+        scale = max_width / w
+        frame = cv2.resize(frame, (max_width, int(h * scale)), interpolation=cv2.INTER_LINEAR)
+    return cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, quality])
+
+
 @router.get("/camera/stream")
 async def camera_stream(request: Request) -> StreamingResponse:
     """Stream live camera feed (MJPEG).
@@ -259,19 +268,8 @@ async def camera_stream(request: Request) -> StreamingResponse:
                     await asyncio.sleep(0.033)
                     continue
 
-                # Downscale before encoding: the browser display is smaller than the
-                # full 1280x720 capture, and encoding full-res JPEGs at 30fps was
-                # saturating the CPU and blocking the asyncio event loop (which also
-                # delayed WebSocket updates and AI responses).
-                h, w = frame.shape[:2]
-                if w > STREAM_MAX_WIDTH:
-                    scale = STREAM_MAX_WIDTH / w
-                    frame = cv2.resize(frame, (STREAM_MAX_WIDTH, int(h * scale)), interpolation=cv2.INTER_AREA)
-
-                # Encode off the event loop so other coroutines keep running smoothly
-                ret, jpeg = await asyncio.to_thread(
-                    cv2.imencode, ".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 70]
-                )
+                # Resize + encode off the event loop so WebSockets and AI keep running smoothly
+                ret, jpeg = await asyncio.to_thread(_encode_mjpeg_frame, frame)
             except asyncio.CancelledError:
                 raise
             except Exception as exc:

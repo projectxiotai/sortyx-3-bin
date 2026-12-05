@@ -66,6 +66,11 @@ exec "${CHROME_BIN}" \
   --overscroll-history-navigation=0 \
   --disable-pinch \
   --no-first-run \
+  --enable-gpu-rasterization \
+  --ignore-gpu-blocklist \
+  --disable-dev-shm-usage \
+  --disable-smooth-scrolling \
+  --renderer-process-limit=2 \
   --password-store=basic \
   --use-mock-keychain \
   --user-data-dir="${PROFILE_DIR}" \

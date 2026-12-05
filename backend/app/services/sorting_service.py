@@ -420,7 +420,7 @@ class SortingService:
             scale = max_dim / float(max(ch, cw))
             new_w = max(1, int(cw * scale))
             new_h = max(1, int(ch * scale))
-            crop = cv2.resize(crop, (new_w, new_h), interpolation=cv2.INTER_AREA)
+            crop = cv2.resize(crop, (new_w, new_h), interpolation=cv2.INTER_LINEAR)
         return crop
 
     def _store_frozen_frame(self, jpeg_bytes: bytes) -> str:
@@ -477,7 +477,7 @@ class SortingService:
         return cv2.resize(
             frame,
             (self.TRACKING_MAX_WIDTH, int(h * scale)),
-            interpolation=cv2.INTER_AREA,
+            interpolation=cv2.INTER_LINEAR,
         )
 
     # Tracking runs on a 480-wide frame; MediaPipe's palm detector needs a
@@ -528,7 +528,7 @@ class SortingService:
                 small_w = 160
                 small_h = max(1, int(160 * h / max(1, w)))
                 small_gray = cv2.cvtColor(
-                    cv2.resize(frame, (small_w, small_h), interpolation=cv2.INTER_AREA),
+                    cv2.resize(frame, (small_w, small_h), interpolation=cv2.INTER_LINEAR),
                     cv2.COLOR_BGR2GRAY,
                 )
                 if self._idle_prev_gray is not None and self._idle_prev_gray.shape == small_gray.shape:
@@ -869,18 +869,19 @@ class SortingService:
             await asyncio.sleep(self.LOOP_TICK_S)
             return
 
-        # Off-load MediaPipe inference to a worker thread so the asyncio loop
-        # (WebSocket, MJPEG, state machine) stays responsive at all times.
+        # Off-load downscaling, CLAHE contrast boost, and MediaPipe inference to a
+        # worker thread so the asyncio loop (WebSocket, MJPEG, UART) stays responsive.
         shape = getattr(frame, "shape", ())
         frame_h, frame_w = (int(shape[0]), int(shape[1])) if len(shape) >= 2 else (720, 1280)
-        track_frame = self._downscaled_for_tracking(frame)
-        track_shape = getattr(track_frame, "shape", ())
-        track_h, track_w = (int(track_shape[0]), int(track_shape[1])) if len(track_shape) >= 2 else (480, 270)
+        scale = min(1.0, self.TRACKING_MAX_WIDTH / max(1, frame_w))
+        track_w = int(frame_w * scale) if frame_w > self.TRACKING_MAX_WIDTH else frame_w
+        track_h = int(frame_h * scale) if frame_w > self.TRACKING_MAX_WIDTH else frame_h
         detection_ts = time.time()  # Phase 1: timestamp for stale-detection guard
-        detection: HandDetectionResult = await asyncio.to_thread(
-            self.hand_tracker.detect_hands,
-            self._prepare_tracking_frame(track_frame),
-        )
+
+        def _detect_off_thread() -> HandDetectionResult:
+            return self.hand_tracker.detect_hands(self._prepare_tracking_frame(frame))
+
+        detection: HandDetectionResult = await asyncio.to_thread(_detect_off_thread)
 
         if detection.hands_detected == 0:
             await self._handle_no_hands()

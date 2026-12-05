@@ -175,10 +175,13 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     app.state.state_machine = sm
     app.state.sorting_service = sorting_svc
 
-    # ESP32 UART weight bridge: give the weight service the Supabase gateway
-    # for load-cell persistence, then start the serial stream reader when
-    # ESP32_UART_ENABLED is set in backend/.env.
+    # ESP32 UART sensor bridge (load cells + ultrasonic): give both services
+    # the Supabase gateway for persistence, wire ultrasonic callbacks into the
+    # shared UART reader, then start the serial stream reader when enabled.
     weight_svc.set_supabase_ref(supabase_svc)
+    ultrasonic_svc.set_uart_mode(settings.hardware.esp32_uart_enabled)
+    ultrasonic_svc.set_supabase_ref(supabase_svc)
+    weight_svc.register_ultrasonic_callback(ultrasonic_svc.ingest_uart_distance)
     weight_svc.start_uart_reader()
 
     # MQTT ingestion: subscribe to device telemetry and fan it out to

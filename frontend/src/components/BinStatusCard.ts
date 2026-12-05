@@ -138,7 +138,6 @@ export function renderBinStatusCard(initial: BinStatus): {
       <div class="${styles.sideMetric} ${styles.sideMetricRight}">
         <span class="${styles.metricPct}" data-weight-pct>—</span>
         <span class="${styles.metricLabel}">WEIGHT</span>
-        <span class="${styles.metricStatus}" data-weight-status>Unavailable</span>
       </div>
     </div>
   `;
@@ -150,7 +149,6 @@ export function renderBinStatusCard(initial: BinStatus): {
   const binVesselEl = root.querySelector('[data-bin-vessel]') as HTMLElement;
   const binFillEl = root.querySelector('[data-bin-fill]') as HTMLElement;
   const weightPctEl = root.querySelector('[data-weight-pct]') as HTMLElement;
-  const weightStatusEl = root.querySelector('[data-weight-status]') as HTMLElement;
 
   let lastRenderKey = '';
 
@@ -222,18 +220,18 @@ export function renderBinStatusCard(initial: BinStatus): {
     }
     fillStatusEl.textContent = distCm !== null ? `${fillLabel} · ${distCm} cm` : fillLabel;
 
-    // Right: Weight % ONLY (never kg)
-    if (weightPct !== null) {
-      const isCrit = weightPct >= bin.weightCriticalPct;
-      const isWarn = !isCrit && weightPct >= bin.weightWarningPct;
-      weightPctEl.textContent = `${weightPct}%`;
+    // Right: Live weight in the main metric slot above "WEIGHT"
+    const weightDisplayValue = weightGramsText ?? (weightPct !== null ? `${weightPct}%` : null);
+    if (weightDisplayValue !== null) {
+      const isCrit = weightPct !== null && weightPct >= bin.weightCriticalPct;
+      const isWarn = !isCrit && weightPct !== null && weightPct >= bin.weightWarningPct;
+      weightPctEl.textContent = weightDisplayValue;
       weightPctEl.className = `${styles.metricPct} ${isCrit ? styles.metricPctCrit : isWarn ? styles.metricPctWarn : ''
         }`.trim();
     } else {
       weightPctEl.textContent = '—';
       weightPctEl.className = `${styles.metricPct} ${styles.metricPctUnavailable}`;
     }
-    weightStatusEl.textContent = weightGramsText !== null ? `${weightLabel} · ${weightGramsText}` : weightLabel;
 
     // Top badge
     if (isSelected) {

@@ -15,6 +15,7 @@ Enforces:
 
 from __future__ import annotations
 
+import asyncio
 import time
 from datetime import datetime
 from typing import Any, Dict, List, Optional
@@ -207,7 +208,7 @@ class SupabaseService:
 
         if self.is_connected:
             try:
-                self._client.table("waste_events").insert(payload).execute()
+                await asyncio.to_thread(lambda: self._client.table("waste_events").insert(payload).execute())
                 logger.info("Recorded waste event '%s' (%s) in Supabase.", event_id, waste_name)
                 return event_id
             except Exception as exc:
@@ -228,7 +229,9 @@ class SupabaseService:
 
         if self.is_connected:
             try:
-                self._client.table("waste_events").update(fields).eq("id", event_id).execute()
+                await asyncio.to_thread(
+                    lambda: self._client.table("waste_events").update(fields).eq("id", event_id).execute()
+                )
                 return True
             except Exception as exc:
                 logger.warning("Supabase update for waste event '%s' failed: %s", event_id, exc)
@@ -294,7 +297,9 @@ class SupabaseService:
                 "sensor_status": SensorStatus.ONLINE.value,
                 "recorded_at": now_iso,
             }
-            self._client.table("sensor_readings").insert(reading).execute()
+            def _sync_load_cell() -> None:
+                self._client.table("sensor_readings").insert(reading).execute()
+                self._client.table("bins").update(bin_update).eq("id", bin_uuid).execute()
 
             bin_update: Dict[str, Any] = {
                 "last_reading_at": now_iso,
@@ -306,7 +311,7 @@ class SupabaseService:
                 bin_update["latest_raw_counts"] = int(raw_counts)
             if load_cell_status:
                 bin_update["latest_load_cell_status"] = load_cell_status
-            self._client.table("bins").update(bin_update).eq("id", bin_uuid).execute()
+            await asyncio.to_thread(_sync_load_cell)
             return True
         except Exception as exc:
             logger.debug("Supabase load-cell sync deferred for '%s': %s", category, exc)
@@ -330,16 +335,6 @@ class SupabaseService:
 
         now_iso = get_utc_now().isoformat()
         try:
-            if distance_cm is not None or weight_g is not None:
-                self._client.table("sensor_readings").insert({
-                    "bin_id": bin_uuid,
-                    "distance_cm": round(float(distance_cm), 2) if distance_cm is not None else None,
-                    "fill_percentage": round(float(fill_percentage), 1) if distance_cm is not None else None,
-                    "weight_g": round(float(weight_g), 1) if weight_g is not None else None,
-                    "sensor_status": sensor_status.value,
-                    "recorded_at": now_iso,
-                }).execute()
-
             bin_update: Dict[str, Any] = {
                 "sensor_status": sensor_status.value,
                 "last_reading_at": now_iso,
@@ -350,7 +345,20 @@ class SupabaseService:
                 bin_update["latest_fill_percentage"] = round(float(fill_percentage), 1)
             if weight_g is not None:
                 bin_update["latest_weight_g"] = round(float(weight_g), 1)
-            self._client.table("bins").update(bin_update).eq("id", bin_uuid).execute()
+
+            def _sync_sensor() -> None:
+                if distance_cm is not None or weight_g is not None:
+                    self._client.table("sensor_readings").insert({
+                        "bin_id": bin_uuid,
+                        "distance_cm": round(float(distance_cm), 2) if distance_cm is not None else None,
+                        "fill_percentage": round(float(fill_percentage), 1) if distance_cm is not None else None,
+                        "weight_g": round(float(weight_g), 1) if weight_g is not None else None,
+                        "sensor_status": sensor_status.value,
+                        "recorded_at": now_iso,
+                    }).execute()
+                self._client.table("bins").update(bin_update).eq("id", bin_uuid).execute()
+
+            await asyncio.to_thread(_sync_sensor)
         except Exception as exc:
             logger.debug("Supabase sensor sync deferred for '%s': %s", category, exc)
         return True
@@ -361,9 +369,12 @@ class SupabaseService:
             return
         try:
             now_iso = get_utc_now().isoformat()
-            self._client.table("kiosks").update({"last_seen_at": now_iso, "updated_at": now_iso}).eq(
-                "id", self.kiosk_id
-            ).execute()
+            await asyncio.to_thread(
+                lambda: self._client.table("kiosks")
+                .update({"last_seen_at": now_iso, "updated_at": now_iso})
+                .eq("id", self.kiosk_id)
+                .execute()
+            )
         except Exception as exc:
             logger.debug("Supabase heartbeat deferred: %s", exc)
 
@@ -386,8 +397,8 @@ class SupabaseService:
 
         if self.is_connected:
             try:
-                res = (
-                    self._client.table("waste_events")
+                res = await asyncio.to_thread(
+                    lambda: self._client.table("waste_events")
                     .select("category")
                     .eq("kiosk_id", self.kiosk_id)
                     .eq("sorting_status", SortingStatus.COMPLETED.value)
@@ -432,7 +443,9 @@ class SupabaseService:
             if not row.get("bin_id") and row.get("classification_status") == ClassificationStatus.CLASSIFIED.value:
                 row["bin_id"] = self._bin_uuid(row.get("category"))
             try:
-                res = self._client.table("waste_events").upsert(row, on_conflict="id").execute()
+                res = await asyncio.to_thread(
+                    lambda: self._client.table("waste_events").upsert(row, on_conflict="id").execute()
+                )
                 if res.data:
                     self._offline_events_queue.pop(event_id, None)
                     synced += 1

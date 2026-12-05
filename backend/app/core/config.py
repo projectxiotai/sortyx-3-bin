@@ -200,7 +200,7 @@ class HardwareSettings(_SortyxBase):
         validation_alias=AliasChoices("ESP32_UART_ENABLED", "esp32_uart_enabled"),
     )
     esp32_uart_port: str = Field(
-        default="/dev/ttyAMA0",
+        default="auto",
         validation_alias=AliasChoices("ESP32_UART_PORT", "esp32_uart_port"),
     )
     esp32_uart_baud: int = Field(
